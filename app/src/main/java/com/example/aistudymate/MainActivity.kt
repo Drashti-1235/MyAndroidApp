@@ -4,18 +4,32 @@ package com.example.aistudymate
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+
 import com.example.aistudymate.data.local.AppDatabase
 import com.example.aistudymate.data.local.UserEntity
+
 import com.example.aistudymate.data.repository.AuthRepository
 import com.example.aistudymate.data.repository.QuizRepository
 import com.example.aistudymate.data.repository.QuizResultRepository
 import com.example.aistudymate.data.repository.StudyMaterialRepository
+import com.example.aistudymate.data.repository.StudyPlanRepository
+import com.example.aistudymate.data.repository.ProgressRepository
+
 import com.example.aistudymate.ui.auth.LoginScreen
 import com.example.aistudymate.ui.auth.RegisterScreen
 import com.example.aistudymate.ui.dashboard.DashboardScreen
@@ -26,6 +40,9 @@ import com.example.aistudymate.ui.profile.ProfileScreen
 import com.example.aistudymate.ui.quiz.QuizScreen
 import com.example.aistudymate.ui.quizhistory.QuizHistoryScreen
 import com.example.aistudymate.ui.studymaterials.StudyMaterialsScreen
+import com.example.aistudymate.ui.planner.StudyPlannerScreen
+import com.example.aistudymate.ui.progress.StudyProgressScreen
+
 import com.example.aistudymate.ui.theme.AIStudyMateTheme
 import kotlinx.coroutines.launch
 
@@ -33,7 +50,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
 
         val database = AppDatabase.getDatabase(applicationContext)
 
@@ -61,14 +77,23 @@ class MainActivity : ComponentActivity() {
                     StudyMaterialRepository(database.studyMaterialDao())
                 }
 
+                val studyPlanRepository = remember {
+                    StudyPlanRepository(database.studyPlanDao())
+                }
+
+                val progressRepository = remember {
+                    ProgressRepository()
+                }
+
                 val scope = rememberCoroutineScope()
 
                 var currentScreen by remember {
                     mutableStateOf(
-                        if (sessionPrefs.getInt("user_id", -1) == -1)
+                        if (sessionPrefs.getInt("user_id", -1) == -1) {
                             "login"
-                        else
+                        } else {
                             "dashboard"
+                        }
                     )
                 }
 
@@ -137,7 +162,7 @@ class MainActivity : ComponentActivity() {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(8.dp),
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.End
                             ) {
 
@@ -162,7 +187,9 @@ class MainActivity : ComponentActivity() {
                             }
 
                             Box(
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
                             ) {
                                 DashboardScreen(
                                     onNotesClick = {
@@ -176,6 +203,12 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onStudyMaterialsClick = {
                                         currentScreen = "studyMaterials"
+                                    },
+                                    onPlannerClick = {
+                                        currentScreen = "planner"
+                                    },
+                                    onProgressClick = {
+                                        currentScreen = "progress"
                                     }
                                 )
                             }
@@ -203,7 +236,8 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             Box(
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator()
                             }
@@ -244,6 +278,28 @@ class MainActivity : ComponentActivity() {
                     "studyMaterials" -> {
                         StudyMaterialsScreen(
                             studyMaterialRepository = studyMaterialRepository,
+                            onBack = {
+                                currentScreen = "dashboard"
+                            }
+                        )
+                    }
+
+                    "planner" -> {
+                        StudyPlannerScreen(
+                            repository = studyPlanRepository,
+                            onBack = {
+                                currentScreen = "dashboard"
+                            }
+                        )
+                    }
+
+                    "progress" -> {
+                        StudyProgressScreen(
+                            studyPlanRepository = studyPlanRepository,
+                            progressRepository = progressRepository,
+                            userId = sessionPrefs
+                                .getInt("user_id", -1)
+                                .toString(),
                             onBack = {
                                 currentScreen = "dashboard"
                             }

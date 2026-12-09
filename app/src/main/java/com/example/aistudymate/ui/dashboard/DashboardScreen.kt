@@ -2,22 +2,10 @@
 package com.example.aistudymate.ui.dashboard
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -48,8 +36,15 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .verticalScroll(
+                    rememberScrollState()
+                )
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 16.dp,
+                    bottom = 40.dp
+                )
         ) {
 
             Text(
@@ -114,6 +109,8 @@ fun DashboardScreen(
                 description = "Manage your account",
                 onClick = onProfileClick
             )
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -138,8 +135,7 @@ fun DashboardCard(
     ) {
 
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.padding(20.dp)
         ) {
 
             Text(

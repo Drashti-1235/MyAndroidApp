@@ -1,33 +1,53 @@
 
 package com.example.aistudymate.data.repository
 
+import com.example.aistudymate.data.local.StudyPlanDao
+import com.example.aistudymate.data.local.StudyPlanEntity
 import com.example.aistudymate.data.model.StudyPlan
 
-class StudyPlanRepository {
+class StudyPlanRepository(
+    private val studyPlanDao: StudyPlanDao
+) {
 
-    private val plans = mutableListOf<StudyPlan>()
-
-    fun addPlan(plan: StudyPlan) {
-        plans.add(plan)
+    suspend fun addPlan(plan: StudyPlan) {
+        studyPlanDao.addPlan(plan.toEntity())
     }
 
-    fun getAllPlans(): List<StudyPlan> {
-        return plans.toList()
-    }
-
-    fun updatePlan(updatedPlan: StudyPlan) {
-        val index = plans.indexOfFirst {
-            it.id == updatedPlan.id
-        }
-
-        if (index != -1) {
-            plans[index] = updatedPlan
+    suspend fun getAllPlans(): List<StudyPlan> {
+        return studyPlanDao.getAllPlans().map {
+            it.toModel()
         }
     }
 
-    fun deletePlan(id: String) {
-        plans.removeAll {
-            it.id == id
-        }
+    suspend fun updatePlan(updatedPlan: StudyPlan) {
+        studyPlanDao.updatePlan(updatedPlan.toEntity())
+    }
+
+    suspend fun deletePlan(id: String) {
+        studyPlanDao.deletePlan(id)
+    }
+
+    private fun StudyPlan.toEntity(): StudyPlanEntity {
+        return StudyPlanEntity(
+            id = id,
+            title = title,
+            description = description,
+            subject = subject,
+            durationMinutes = durationMinutes,
+            isCompleted = isCompleted,
+            createdAt = createdAt
+        )
+    }
+
+    private fun StudyPlanEntity.toModel(): StudyPlan {
+        return StudyPlan(
+            id = id,
+            title = title,
+            description = description,
+            subject = subject,
+            durationMinutes = durationMinutes,
+            isCompleted = isCompleted,
+            createdAt = createdAt
+        )
     }
 }

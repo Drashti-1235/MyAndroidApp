@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserEntity::class,
         ChatEntity::class,
         QuizResultEntity::class,
-        StudyMaterialEntity::class
+        StudyMaterialEntity::class,
+        StudyPlanEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
     abstract fun quizResultDao(): QuizResultDao
     abstract fun studyMaterialDao(): StudyMaterialDao
+    abstract fun studyPlanDao(): StudyPlanDao
 
     companion object {
 
@@ -90,8 +92,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS study_plans (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        durationMinutes INTEGER NOT NULL,
+                        isCompleted INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
+
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
@@ -101,7 +122,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_1_2,
                         MIGRATION_2_3,
                         MIGRATION_3_4,
-                        MIGRATION_4_5
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
                     )
                     .build()
 
