@@ -1,20 +1,19 @@
 
 package com.example.aistudymate.ui.chat
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+
+import android.util.Log
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.room.*
 import com.example.aistudymate.data.local.ChatDao
 import com.example.aistudymate.data.local.ChatEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -22,33 +21,37 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val CHAT_URL = "http://10.0.2.2:5001/chat"
+private const val CHAT_URL = "http://127.0.0.1:5001/chat"
 
 private data class ChatUiMessage(
     val text: String,
     val isUser: Boolean
 )
 
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun ChatScreen(
     chatDao: ChatDao,
     onBack: () -> Unit,
     existingChatId: Int? = null
 ) {
-    val messages = remember { mutableStateListOf<ChatUiMessage>() }
+    val messages = remember {
+        mutableStateListOf<ChatUiMessage>()
+    }
+
     var question by remember { mutableStateOf("") }
     var chatId by remember { mutableStateOf<Int?>(existingChatId) }
     var chatTitle by remember { mutableStateOf("New Chat") }
     var isLoading by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    val scrollState = rememberScrollState()
 
     // Load previous chat
     LaunchedEffect(existingChatId) {
         messages.clear()
         chatId = existingChatId
+        chatTitle = "New Chat"
 
         if (existingChatId != null) {
             val savedChat = chatDao.getChatById(existingChatId)
@@ -64,7 +67,10 @@ fun ChatScreen(
 
                         val text = item.optString(
                             "text",
-                            item.optString("message", item.optString("content", ""))
+                            item.optString(
+                                "message",
+                                item.optString("content", "")
+                            )
                         )
 
                         val sender = item.optString(
@@ -78,17 +84,24 @@ fun ChatScreen(
                         )
 
                         if (text.isNotBlank()) {
-                            messages.add(ChatUiMessage(text, isUser))
+                            messages.add(
+                                ChatUiMessage(text, isUser)
+                            )
                         }
                     }
                 } catch (e: Exception) {
+                    Log.e(
+                        "AI_CHAT_DEBUG",
+                        "Chat history loading failed",
+                        e
+                    )
                     messages.clear()
                 }
             }
         }
     }
 
-    // Save chat in Room
+    // Save chat in Room database
     suspend fun saveChat() {
         if (messages.isEmpty()) return
 
@@ -101,7 +114,8 @@ fun ChatScreen(
             jsonArray.put(item)
         }
 
-        val firstQuestion = messages.firstOrNull { it.isUser }?.text ?: "New Chat"
+        val firstQuestion =
+            messages.firstOrNull { it.isUser }?.text ?: "New Chat"
 
         if (chatTitle == "New Chat") {
             chatTitle = firstQuestion.take(35)
@@ -136,18 +150,20 @@ fun ChatScreen(
                 saveChat()
 
                 val answer = withContext(Dispatchers.IO) {
-                    val connection = URL(CHAT_URL).openConnection()
-                            as HttpURLConnection
+                    val connection =
+                        URL(CHAT_URL).openConnection() as HttpURLConnection
 
                     try {
                         connection.requestMethod = "POST"
                         connection.connectTimeout = 15000
                         connection.readTimeout = 90000
                         connection.doOutput = true
+
                         connection.setRequestProperty(
                             "Content-Type",
                             "application/json; charset=UTF-8"
                         )
+
                         connection.setRequestProperty(
                             "Accept",
                             "application/json"
@@ -158,27 +174,31 @@ fun ChatScreen(
 
                         connection.outputStream.use { output ->
                             output.write(
-                                requestJson.toString().toByteArray(Charsets.UTF_8)
+                                requestJson.toString()
+                                    .toByteArray(Charsets.UTF_8)
                             )
                         }
 
                         val status = connection.responseCode
 
-                        val responseText = if (status in 200..299) {
-                            connection.inputStream.bufferedReader().use {
-                                it.readText()
+                        val responseText =
+                            if (status in 200..299) {
+                                connection.inputStream
+                                    .bufferedReader()
+                                    .use { it.readText() }
+                            } else {
+                                connection.errorStream
+                                    ?.bufferedReader()
+                                    ?.use { it.readText() }
+                                    ?: "Backend error: HTTP $status"
                             }
-                        } else {
-                            connection.errorStream?.bufferedReader()?.use {
-                                it.readText()
-                            } ?: "Backend error: HTTP $status"
-                        }
 
                         if (status !in 200..299) {
                             throw Exception(responseText)
                         }
 
                         val responseJson = JSONObject(responseText)
+
                         responseJson.optString(
                             "reply",
                             "Sorry, no answer received."
@@ -192,7 +212,7 @@ fun ChatScreen(
                 saveChat()
 
             } catch (e: Exception) {
-                android.util.Log.e(
+                Log.e(
                     "AI_CHAT_DEBUG",
                     "AI Chat connection failed",
                     e
@@ -200,28 +220,31 @@ fun ChatScreen(
 
                 messages.add(
                     ChatUiMessage(
-                        "Unable to connect to AI. Please check that the backend server is running and try again.",
+                        "AI response failed: ${e.message ?: "Please try again."}",
                         false
                     )
                 )
 
                 saveChat()
+
             } finally {
                 isLoading = false
             }
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
-        }
+    // Automatically scroll to latest content
+    LaunchedEffect(messages.size, isLoading) {
+        delay(300)
+        scrollState.animateScrollTo(scrollState.maxValue)
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(chatTitle) },
+                title = {
+                    Text(chatTitle)
+                },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
                         Text("Back")
@@ -229,6 +252,7 @@ fun ChatScreen(
                 }
             )
         },
+
         bottomBar = {
             Row(
                 modifier = Modifier
@@ -240,7 +264,9 @@ fun ChatScreen(
                     value = question,
                     onValueChange = { question = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Ask your question...") },
+                    placeholder = {
+                        Text("Ask your question...")
+                    },
                     enabled = !isLoading,
                     maxLines = 4
                 )
@@ -263,28 +289,37 @@ fun ChatScreen(
                 .padding(paddingValues)
                 .padding(8.dp)
         ) {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                state = listState,
+
+            // Scrollable chat messages
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(messages) { message ->
+
+                messages.forEach { message ->
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (message.isUser) {
-                            Arrangement.End
-                        } else {
-                            Arrangement.Start
-                        }
+                        horizontalArrangement =
+                            if (message.isUser) {
+                                Arrangement.End
+                            } else {
+                                Arrangement.Start
+                            }
                     ) {
+
                         Card(
                             modifier = Modifier.widthIn(max = 300.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (message.isUser) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                }
+                                containerColor =
+                                    if (message.isUser) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    }
                             )
                         ) {
                             Text(
@@ -296,12 +331,10 @@ fun ChatScreen(
                 }
 
                 if (isLoading) {
-                    item {
-                        Text(
-                            "AI is thinking...",
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
+                    Text(
+                        text = "AI is thinking...",
+                        modifier = Modifier.padding(8.dp)
+                    )
                 }
             }
         }
