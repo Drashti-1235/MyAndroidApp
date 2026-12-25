@@ -21,7 +21,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val CHAT_URL = "http://127.0.0.1:5001/chat"
+private const val CHAT_URL =
+    "https://aistudymatebackend.onrender.com/chat"
 
 private data class ChatUiMessage(
     val text: String,

@@ -16,9 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChatEntity::class,
         QuizResultEntity::class,
         StudyMaterialEntity::class,
-        StudyPlanEntity::class
+        StudyPlanEntity::class,
+        GeneratedQuizEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun quizResultDao(): QuizResultDao
     abstract fun studyMaterialDao(): StudyMaterialDao
     abstract fun studyPlanDao(): StudyPlanDao
+    abstract fun generatedQuizDao(): GeneratedQuizDao
 
     companion object {
 
@@ -110,7 +112,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS generated_quizzes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        pdfName TEXT NOT NULL,
+                        questionsJson TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
+
             return INSTANCE ?: synchronized(this) {
 
                 val instance = Room.databaseBuilder(
@@ -123,7 +141,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
 

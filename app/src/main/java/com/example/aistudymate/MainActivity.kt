@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import com.example.aistudymate.data.local.UserEntity
 import com.example.aistudymate.data.repository.AuthRepository
 import com.example.aistudymate.data.repository.QuizRepository
 import com.example.aistudymate.data.repository.QuizResultRepository
+import com.example.aistudymate.data.repository.GeneratedQuizRepository
 import com.example.aistudymate.data.repository.StudyMaterialRepository
 import com.example.aistudymate.data.repository.StudyPlanRepository
 import com.example.aistudymate.data.repository.ProgressRepository
@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AIStudyMateTheme {
 
+
                 val authRepository = remember {
                     AuthRepository(database.userDao())
                 }
@@ -71,6 +72,10 @@ class MainActivity : ComponentActivity() {
 
                 val quizResultRepository = remember {
                     QuizResultRepository(database.quizResultDao())
+                }
+
+                val generatedQuizRepository = remember {
+                    GeneratedQuizRepository(database.generatedQuizDao())
                 }
 
                 val studyMaterialRepository = remember {
@@ -162,7 +167,10 @@ class MainActivity : ComponentActivity() {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    .padding(
+                                        horizontal = 8.dp,
+                                        vertical = 4.dp
+                                    ),
                                 horizontalArrangement = Arrangement.End
                             ) {
 
@@ -257,6 +265,7 @@ class MainActivity : ComponentActivity() {
                         QuizScreen(
                             quizRepository = quizRepository,
                             quizResultRepository = quizResultRepository,
+                            generatedQuizRepository = generatedQuizRepository,
                             onBack = {
                                 currentScreen = "dashboard"
                             },
@@ -265,7 +274,6 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-
                     "quizHistory" -> {
                         QuizHistoryScreen(
                             quizResultRepository = quizResultRepository,
