@@ -20,7 +20,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-
 private const val CHAT_URL =
     "https://aistudymatebackend.onrender.com/chat"
 

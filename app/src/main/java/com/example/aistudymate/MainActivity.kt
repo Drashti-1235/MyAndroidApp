@@ -217,6 +217,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onProgressClick = {
                                         currentScreen = "progress"
+                                    },
+
+                                    onProfileClick = {
+                                        currentScreen = "profile"
                                     }
                                 )
                             }
